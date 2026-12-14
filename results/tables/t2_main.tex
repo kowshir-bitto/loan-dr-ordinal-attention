@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\caption{Test-set comparison on T2 (4-class) (\%)}
+\label{tab:t2_main}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccccccc}
+\toprule
+ & Acc & Prec & Rec & Spec & F1 & QWK & MCC & AUC & Params (M) & GFLOPs \\
+\midrule
+LOAN-DR (ours) & 91.76 & 88.53 & 88.37 & 97.15 & 88.40 & 94.61 & 87.31 & 98.48 & 4.15 & 1.35 \\
+ResNet-50 & 91.40 & 85.97 & 90.49 & 97.22 & 87.87 & 93.58 & 87.06 & 98.79 & 23.52 & 12.01 \\
+DenseNet-121 & 92.11 & 89.70 & 88.00 & 97.37 & 88.70 & 95.81 & 87.87 & 98.50 & 6.96 & 8.33 \\
+EfficientNet-B0 & 93.19 & 89.87 & 89.31 & 97.55 & 89.52 & 94.20 & 89.53 & 98.86 & 4.01 & 1.13 \\
+MobileNetV3-L & 89.96 & 84.12 & 86.67 & 96.62 & 85.15 & 93.94 & 84.75 & 98.01 & 4.21 & 0.63 \\
+ConvNeXt-T & 92.11 & 86.84 & 88.93 & 97.41 & 87.82 & 93.17 & 87.99 & 98.06 & 27.82 & 13.09 \\
+ViT-S/16 & 93.19 & 88.25 & 91.15 & 97.83 & 89.34 & 96.45 & 89.67 & 97.51 & 21.81 & 12.42 \\
+\bottomrule
+\end{tabular}}
+\end{table}

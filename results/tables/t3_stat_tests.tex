@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\caption{Significance tests on T3 (6-class)}
+\label{tab:t3_stat_tests}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+ & Only ours correct & Only baseline correct & McNemar p & McNemar p (Holm) \\
+\midrule
+LOAN-DR vs ResNet-50 & 23.00 & 10.00 & 0.04 & 0.22 \\
+LOAN-DR vs DenseNet-121 & 6.00 & 11.00 & 0.33 & 1.00 \\
+LOAN-DR vs EfficientNet-B0 & 26.00 & 14.00 & 0.08 & 0.41 \\
+LOAN-DR vs MobileNetV3-L & 22.00 & 13.00 & 0.18 & 0.71 \\
+LOAN-DR vs ConvNeXt-T & 8.00 & 11.00 & 0.65 & 1.00 \\
+LOAN-DR vs ViT-S/16 & 14.00 & 14.00 & 0.85 & 1.00 \\
+\bottomrule
+\end{tabular}}
+\end{table}

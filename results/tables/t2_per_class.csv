@@ -1,0 +1,5 @@
+,Precision,Recall,F1,Support
+No DR,97.14,95.77,96.45,142
+Mild/Mod. NPDR,80.95,80.95,80.95,21
+Severe NPDR,84.72,91.04,87.77,67
+PDR,91.3,85.71,88.42,49

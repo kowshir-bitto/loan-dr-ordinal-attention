@@ -1,0 +1,5 @@
+,No DR,Mild/Mod. NPDR,Severe NPDR,PDR
+ConvNeXt-T,2.895,1.064,0.627,2.372
+EfficientNet-B0,0.057,0.108,0.245,0.698
+LOAN-DR (ours),10.961,3.118,3.489,3.374
+ResNet-50,3.484,4.383,2.045,2.513

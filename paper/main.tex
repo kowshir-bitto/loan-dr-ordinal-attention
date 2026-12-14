@@ -1,0 +1,352 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\graphicspath{{figures/}}
+% Allow more of a page to hold figures, so large figures pack together instead of leaving gaps
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\dbltopfraction}{0.85}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+\renewcommand{\dblfloatpagefraction}{0.75}
+\setcounter{dbltopnumber}{2}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{A Multi-Scale Attention Network with Conditional Ordinal Regression for Explainable Diabetic Retinopathy Grading}
+
+\author{\IEEEauthorblockN{1\textsuperscript{st} Given Name Surname}
+\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
+\textit{name of organization (of Aff.)}\\
+City, Country \\
+email address or ORCID}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Given Name Surname}
+\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
+\textit{name of organization (of Aff.)}\\
+City, Country \\
+email address or ORCID}
+\and
+\IEEEauthorblockN{3\textsuperscript{rd} Given Name Surname}
+\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
+\textit{name of organization (of Aff.)}\\
+City, Country \\
+email address or ORCID}
+\and
+\IEEEauthorblockN{4\textsuperscript{th} Given Name Surname}
+\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
+\textit{name of organization (of Aff.)}\\
+City, Country \\
+email address or ORCID}
+\and
+\IEEEauthorblockN{5\textsuperscript{th} Given Name Surname}
+\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
+\textit{name of organization (of Aff.)}\\
+City, Country \\
+email address or ORCID}
+\and
+\IEEEauthorblockN{6\textsuperscript{th} Given Name Surname}
+\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
+\textit{name of organization (of Aff.)}\\
+City, Country \\
+email address or ORCID}
+}
+
+\maketitle
+
+\begin{abstract}
+Diabetic retinopathy is graded on an ordered severity scale, yet most deep learning graders treat the grades as unrelated classes, rely on large networks, and do not test whether their explanations are faithful. We propose LOAN-DR, a lightweight ordinal attention network that fuses attention-refined features from three scales of an EfficientNet-B0 backbone and predicts the grade with a conditional ordinal regression head. The network has 4.15 million parameters and needs 1.35 GFLOPs per image. On the public Paraguay fundus dataset, using a split that keeps near-identical images together, we compare it with six convolutional and transformer baselines on binary, four-class and six-class grading. On the six-class task, LOAN-DR achieves the highest quadratic weighted kappa of 94.84 percent while needing six to ten times less computation than the larger baselines. On the other tasks it remains competitive, and deletion and insertion tests show that its explanation maps are the most faithful among the evaluated models.
+\end{abstract}
+
+\begin{IEEEkeywords}
+diabetic retinopathy, ordinal regression, attention, explainable AI, lightweight deep learning
+\end{IEEEkeywords}
+
+\section{Introduction}
+Diabetic retinopathy (DR) is a leading cause of preventable vision loss. Screening requires trained graders, who are scarce in many low-resource settings, and deep networks can now detect referable DR with expert-level sensitivity~\cite{gulshan2016}. Three gaps nevertheless remain. DR grades are ordered, from no DR through non-proliferative DR (NPDR) to proliferative DR (PDR), yet a softmax classifier penalises confusing no DR with advanced PDR as much as confusing two neighbouring grades. Many graders rely on large backbones or ensembles that are costly to deploy. Explanations are usually shown as heat maps, without any measure of whether they reflect what the model uses.
+
+We propose LOAN-DR, a Lightweight Ordinal Attention Network. It adds multi-scale fusion refined with CBAM attention~\cite{woo2018} to EfficientNet-B0~\cite{tan2019}, so that shallow features that preserve small lesions contribute to the decision, and predicts the grade with a conditional ordinal regression (CORN) head~\cite{shi2023}. Our contributions are: (i) a 4.15M-parameter grader that combines multi-scale attention fusion with conditional ordinal regression; (ii) a benchmark against six baselines on three grading tasks of the public Paraguay dataset~\cite{castillo2021}, with quadratic weighted kappa (QWK), significance tests and an ablation study; and (iii) a quantitative explainability analysis showing that LOAN-DR produces the most faithful explanation maps among the evaluated models.
+
+The rest of the paper is organised as follows. Section~II reviews related work, Section~III describes the dataset and the proposed network, Section~IV gives the experimental setup, Section~V presents and discusses the results, Section~VI states the limitations of the study, and Section~VII concludes the paper.
+
+\section{Related Work}
+Deep learning has become the standard approach to automated DR grading. Gulshan et al.~\cite{gulshan2016} trained a deep network on more than 128,000 images and reached high sensitivity and specificity for referable DR. Later work improved accuracy by combining architectures: Xu et al.~\cite{xu2024} fused EfficientNet and Swin Transformer features for five-grade classification, and Zhang et al.~\cite{zhang2025} proposed DWAM-MSFINet, which combines adaptive window attention with multi-scale feature integration on a Swin backbone. These models capture lesions of different sizes, but they contain tens of millions of parameters and treat the grades as unrelated classes.
+
+Ordinal regression offers a principled alternative. CORAL~\cite{cao2020} and CORN~\cite{shi2023} split a $K$-grade problem into $K-1$ binary tasks whose outputs are rank-consistent; CORN conditions each task on the previous one and needs no weight sharing. For DR, Chigane et al.~\cite{chigane2026} compared eight compact backbones on APTOS 2019 and found that ordinal losses improve QWK most for the smallest models. Hashmi~\cite{hashmi2026} combined two EfficientNet branches at different resolutions through an attention gate with an ordinal head, and reported a large drop in accuracy under domain shift. Neither work fuses attention-refined features from several scales inside a single lightweight backbone.
+
+Explanations of DR graders are usually given as saliency maps. On the Paraguay dataset~\cite{castillo2021}, which was collected at the Hospital de Cl\'{\i}nicas in Asunci\'{o}n, Kansal et al.~\cite{kansal2025} used SHAP to interpret hybrid CNN and Bi-LSTM models, and Chakma et al.~\cite{chakma2026} reported Grad-CAM and Grad-CAM++ maps that fell on lesions in some images and on the optic disc in others. Such visual checks do not show whether a map reflects the evidence the model actually uses. Deletion and insertion curves~\cite{petsiuk2018} measure this directly, but they are rarely reported for DR grading.
+
+Earlier studies on the Paraguay dataset optimised accuracy with increasingly heavy pipelines. Aquino-Br\'{\i}tez et al.~\cite{aquino2021} tuned deep networks with neuro-evolutionary algorithms, Chakma et al.~\cite{chakma2026} combined diffusion-based augmentation, an ordinal loss, lesion masks and a stacked ensemble of large networks, and \"{U}nal~\cite{unal2026} selected and tuned a NASNetLarge model for seven-class grading. In contrast, LOAN-DR uses a single network of 4.15 million parameters, no synthetic data, a split that keeps near-identical images together, and statistical tests together with quantitative explanation faithfulness.
+
+\section{Proposed Methodology}
+\subsection{Dataset and Preprocessing}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.88\textwidth]{fig_samples.pdf}
+\caption{Example fundus images from the Paraguay dataset, one per original grade, before (top row) and after (bottom row) preprocessing.}
+\label{fig:samples}
+\end{figure*}
+
+We use version 0.3 of the Paraguay dataset~\cite{castillo2021}, which contains 1,437 colour fundus images graded by ophthalmologists into seven classes (Fig.~\ref{fig:samples}). The dataset contains near-identical images, which we identified as pairs with a mean absolute difference below 3 grey levels and a correlation above 0.995 at $128\times128$ pixels. Each group of near-identical images is kept within a single split, and the 44 images whose copies carry different grades are removed, leaving 1,393 images. These are divided into training (70\%), validation (10\%) and test (20\%) sets with a grouped, stratified split. Because mild NPDR has only six images, it is merged with moderate NPDR. Table~\ref{tab:data} defines the three tasks: binary detection (T1), four-class grading (T2) and six-class grading (T3).
+
+Each image is cropped to the circular field of view, resized to $448\times448$ pixels, normalised with Ben Graham's local colour subtraction~\cite{graham2015}, $I' = 4I - 4(G_\sigma * I) + 128$, where $G_\sigma$ is a Gaussian filter, and enhanced with contrast-limited adaptive histogram equalisation (CLAHE) on the green channel.
+
+\begin{table}[t]
+\centering
+\caption{Number of Training, Validation and Test Images per Class in the Three Tasks}
+\label{tab:data}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llccc}
+\toprule
+Task & Class & Train & Val & Test \\
+\midrule
+\multirow{2}{*}{T1} & No DR & 496 & 70 & 142 \\
+ & DR & 479 & 69 & 137 \\
+\midrule
+\multirow{4}{*}{T2} & No DR & 496 & 70 & 142 \\
+ & Mild/moderate NPDR & 74 & 10 & 21 \\
+ & Severe NPDR (incl. very severe) & 237 & 34 & 67 \\
+ & PDR (incl. advanced) & 168 & 25 & 49 \\
+\midrule
+\multirow{6}{*}{T3} & No DR & 496 & 70 & 142 \\
+ & Mild/moderate NPDR & 74 & 10 & 21 \\
+ & Severe NPDR & 142 & 21 & 41 \\
+ & Very severe NPDR & 95 & 13 & 26 \\
+ & PDR & 70 & 11 & 21 \\
+ & Advanced PDR & 98 & 14 & 28 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Network Architecture}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_architecture.pdf}
+\caption{Architecture of LOAN-DR. Features from three EfficientNet-B0 stages are projected to 128 channels, refined with CBAM, resampled to stride 16 and fused. GeM pooling feeds the CORN head, which predicts the grade, and an auxiliary focal-loss head used only during training. Tensor shapes are given for a $384\times384$ input.}
+\label{fig:arch}
+\end{figure*}
+
+Fig.~\ref{fig:arch} shows the architecture. An ImageNet-pretrained EfficientNet-B0 provides feature maps $X_s$ at strides $s \in \{8,16,32\}$. Each map is projected to 128 channels by a $1\times1$ convolution with batch normalisation and SiLU activation ($\phi_s$), refined with CBAM channel and spatial attention, and resampled to the stride-16 grid by $\mathcal{R}$:
+\begin{equation}
+F_s = \mathcal{R}\big(\mathrm{CBAM}(\phi_s(X_s))\big).
+\end{equation}
+The three maps are concatenated, passed through a $3\times3$ grouped convolution and a second CBAM block, and reduced to a feature vector by generalised-mean (GeM) pooling. Keeping the stride-8 map lets small lesions such as microaneurysms influence the prediction.
+
+\subsection{Ordinal Head and Training Loss}
+For $K$ grades, the CORN head outputs $K-1$ logits that model conditional probabilities, $P(y>k \mid y>k-1)=\sigma(z_k)$. The unconditional probabilities $P(y>k)=\prod_{j\le k}\sigma(z_j)$ are therefore rank-consistent, the class probabilities are $P(y=k)=P(y>k-1)-P(y>k)$, and the most probable class is predicted. Each binary task $k$ is trained only on the samples that satisfy its condition, $S_k=\{i: y_i>k-1\}$:
+\begin{equation}
+\begin{split}
+\mathcal{L}_{\mathrm{CORN}} = -\frac{1}{\sum_k |S_k|}\sum_{k}\sum_{i\in S_k}\big[&\mathbf{1}_{y_i>k}\log\sigma(z_{ik})\\
+&+ \mathbf{1}_{y_i\le k}\log\big(1-\sigma(z_{ik})\big)\big].
+\end{split}
+\end{equation}
+To counter class imbalance, an auxiliary head is trained with a focal loss~\cite{lin2017} ($\gamma=2$) weighted by the effective number of samples per class~\cite{cui2019} ($\beta=0.999$). The total loss is $\mathcal{L}=\mathcal{L}_{\mathrm{CORN}}+0.5\,\mathcal{L}_{\mathrm{focal}}$, and the auxiliary head is not used at inference.
+
+\section{Experimental Setup}
+We compare LOAN-DR with ResNet-50~\cite{he2016}, DenseNet-121~\cite{huang2017}, EfficientNet-B0~\cite{tan2019}, MobileNetV3-Large~\cite{howard2019}, ConvNeXt-Tiny~\cite{liu2022} and ViT-S/16~\cite{dosovitskiy2021}. All baselines are ImageNet-pretrained and trained with class-weighted cross-entropy. Every model uses $384\times384$ inputs, the AdamW optimiser (learning rate $3\times10^{-4}$, or $10^{-4}$ for ViT) with cosine decay, a batch size of 16 and 20 epochs, with random rotation, zoom, flip and brightness augmentation. The epoch with the best validation macro-F1 is evaluated once on the test set, using flip test-time augmentation.
+
+We report accuracy, macro F1, QWK, Matthews correlation coefficient (MCC) and macro area under the ROC curve (AUC). LOAN-DR is compared with each baseline using McNemar's test~\cite{mcnemar1947} with Holm correction~\cite{holm1979}, and binary AUCs are compared with DeLong's test~\cite{delong1988}. For explainability, Grad-CAM++~\cite{chattopadhay2018} and Score-CAM~\cite{wang2020} maps are computed on the 279 T2 test images. Their faithfulness is measured with deletion and insertion curves~\cite{petsiuk2018}, which track the predicted-class probability as the most salient pixels are removed from, or added back to, the image. A lower deletion area and a higher insertion area indicate a more faithful map.
+
+\begin{table*}[t]
+\centering
+\caption{Test-Set Results (\%) of LOAN-DR and the Baselines on the Three Tasks; the Best Value in Each Column Is in Bold}
+\label{tab:main}
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{lcc|ccc|cccc|cccc}
+\toprule
+ & & & \multicolumn{3}{c|}{T1 (binary)} & \multicolumn{4}{c|}{T2 (4-class)} & \multicolumn{4}{c}{T3 (6-class)} \\
+Model & Params (M) & GFLOPs & Acc & F1 & AUC & Acc & F1 & QWK & MCC & Acc & F1 & QWK & MCC \\
+\midrule
+ResNet-50 & 23.52 & 12.01 & 96.06 & 96.05 & 98.67 & 91.40 & 87.87 & 93.58 & 87.06 & 83.15 & 77.85 & 92.18 & 76.28 \\
+DenseNet-121 & 6.96 & 8.33 & \textbf{98.21} & \textbf{98.21} & \textbf{99.72} & 92.11 & 88.70 & 95.81 & 87.87 & \textbf{89.61} & \textbf{84.94} & 94.10 & \textbf{84.92} \\
+EfficientNet-B0 & 4.01 & 1.13 & 94.98 & 94.98 & 99.32 & \textbf{93.19} & \textbf{89.52} & 94.20 & 89.53 & 83.51 & 76.80 & 92.28 & 77.01 \\
+MobileNetV3-L & 4.21 & \textbf{0.63} & 94.98 & 94.98 & 98.09 & 89.96 & 85.15 & 93.94 & 84.75 & 84.59 & 77.79 & 92.26 & 78.59 \\
+ConvNeXt-T & 27.82 & 13.09 & 97.13 & 97.13 & 99.12 & 92.11 & 87.82 & 93.17 & 87.99 & 88.89 & 84.84 & 93.26 & 83.99 \\
+ViT-S/16 & 21.81 & 12.42 & 96.42 & 96.42 & 99.29 & \textbf{93.19} & 89.34 & \textbf{96.45} & \textbf{89.67} & 87.81 & 81.60 & 93.80 & 82.52 \\
+\midrule
+LOAN-DR (ours) & 4.15 & 1.35 & 94.98 & 94.98 & 99.08 & 91.76 & 88.40 & 94.61 & 87.31 & 87.81 & 81.93 & \textbf{94.84} & 82.19 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_efficiency_t3.pdf}
+\caption{Quadratic weighted kappa (QWK) on T3 versus computational cost in GFLOPs (logarithmic scale). Bubble area is proportional to the number of parameters; LOAN-DR is the only model in the high-QWK, low-cost region.}
+\label{fig:eff}
+\end{figure}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig_cm.pdf}
+\caption{Normalised confusion matrices of LOAN-DR on the test set for (a) T2 and (b) T3. Each cell shows the percentage of the true class, with the number of images in parentheses.}
+\label{fig:cm}
+\end{figure*}
+
+\section{Results and Discussion}
+Table~\ref{tab:main} reports the test results. On T3, the finest task, LOAN-DR achieves the highest QWK (94.84\%; 95\% bootstrap confidence interval 91.98--97.15\%) and an accuracy of 87.81\%, which is 4.30 points higher than the plain EfficientNet-B0 it is built on. DenseNet-121 and ConvNeXt-T are more accurate on T3, but they need 6.2 and 9.7 times more computation, respectively (Fig.~\ref{fig:eff}). On T2, all models lie between 89.96\% and 93.19\% accuracy, with LOAN-DR in the middle of this range. On T1, DenseNet-121 performs best, while LOAN-DR reaches an AUC of 99.08\%, with 97.1\% sensitivity and 93.0\% specificity.
+
+\begin{table}[t]
+\centering
+\caption{$p$-Values of the Significance Tests Between LOAN-DR and Each Baseline (McNemar Values Are Holm-Corrected)}
+\label{tab:stats}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{T1} & T2 & T3 \\
+Baseline & McNemar & DeLong & McNemar & McNemar \\
+\midrule
+ResNet-50 & 1.000 & 0.525 & 1.000 & 0.220 \\
+DenseNet-121 & \textbf{0.046} & \textbf{0.018} & 1.000 & 0.996 \\
+EfficientNet-B0 & 1.000 & 0.347 & 1.000 & 0.410 \\
+MobileNetV3-L & 1.000 & 0.144 & 1.000 & 0.705 \\
+ConvNeXt-T & 0.745 & 0.952 & 1.000 & 1.000 \\
+ViT-S/16 & 1.000 & 0.590 & 1.000 & 1.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+After Holm correction, the only significant difference is the advantage of DenseNet-121 on T1 (Table~\ref{tab:stats}). With 279 test images, one accuracy point corresponds to about three images, so small differences between models should not be over-interpreted.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.82\textwidth]{fig_xai_t2.pdf}
+\caption{Explanation maps for one correctly classified T2 test image per class (rows). Columns, from left to right: input image; Grad-CAM++ maps of LOAN-DR, EfficientNet-B0, ConvNeXt-T and ResNet-50; Score-CAM map of LOAN-DR.}
+\label{fig:xai}
+\end{figure*}
+
+Most errors fall between neighbouring grades (Fig.~\ref{fig:cm} and Table~\ref{tab:perclass}), which keeps QWK high even when accuracy drops. The weakest class is mild/moderate NPDR, with a T3 recall of 66.67\%: its small lesions are often read as no DR, and it has only 74 training images.
+
+\begin{table}[t]
+\centering
+\caption{Per-Class Precision, Recall and F1 (\%) of LOAN-DR on the Test Set}
+\label{tab:perclass}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcccc}
+\toprule
+Task & Class & Prec & Rec & F1 & $n$ \\
+\midrule
+\multirow{4}{*}{T2} & No DR & 97.14 & 95.77 & 96.45 & 142 \\
+ & Mild/mod. NPDR & 80.95 & 80.95 & 80.95 & 21 \\
+ & Severe NPDR & 84.72 & 91.04 & 87.77 & 67 \\
+ & PDR & 91.30 & 85.71 & 88.42 & 49 \\
+\midrule
+\multirow{6}{*}{T3} & No DR & 94.52 & 97.18 & 95.83 & 142 \\
+ & Mild/mod. NPDR & 82.35 & 66.67 & 73.68 & 21 \\
+ & Severe NPDR & 71.74 & 80.49 & 75.86 & 41 \\
+ & Very severe NPDR & 79.17 & 73.08 & 76.00 & 26 \\
+ & PDR & 88.24 & 71.43 & 78.95 & 21 \\
+ & Advanced PDR & 89.66 & 92.86 & 91.23 & 28 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the ablation study on T2 (Table~\ref{tab:ablation}), removing the multi-scale fusion or the CBAM blocks lowers macro-F1 by 1.08 and 1.95 points, respectively. Removing the image enhancement or the ordinal head raised macro-F1 by about two points, a difference of three to five test images. On this coarse task the ordinal constraint brings little benefit, and its value on the finer T3 task requires a dedicated ablation.
+
+\begin{table}[t]
+\centering
+\caption{Ablation of LOAN-DR Components on T2 (\%)}
+\label{tab:ablation}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+Variant & Acc & F1 & QWK & MCC \\
+\midrule
+LOAN-DR (full) & 91.76 & 88.40 & 94.61 & 87.31 \\
+w/o multi-scale fusion & 91.40 & 87.32 & 92.14 & 86.65 \\
+w/o CBAM & 90.68 & 86.45 & 93.87 & 85.55 \\
+w/o ordinal head & 92.83 & 90.59 & 94.64 & 88.99 \\
+w/o enhancement & 93.55 & 90.68 & 96.23 & 90.08 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+LOAN-DR has the lowest deletion area and the highest insertion area of the evaluated models (Table~\ref{tab:xai}). Its maps are compact and lie on the retina (Fig.~\ref{fig:xai}), whereas the plain EfficientNet-B0 attends to the image border and the background, so its competitive T2 accuracy rests on evidence that a clinician could not verify. LOAN-DR often attends to the optic disc. This is plausible for PDR, where neovascularisation of the disc is a defining sign, but should be checked against lesion annotations for images without DR.
+
+\begin{table}[t]
+\centering
+\caption{Faithfulness of Grad-CAM++ Maps on the T2 Test Set (Mean $\pm$ SD)}
+\label{tab:xai}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcc}
+\toprule
+Model & Deletion $\downarrow$ & Insertion $\uparrow$ \\
+\midrule
+ResNet-50 & 0.338 $\pm$ 0.076 & 0.678 $\pm$ 0.144 \\
+EfficientNet-B0 & 0.635 $\pm$ 0.137 & 0.391 $\pm$ 0.201 \\
+ConvNeXt-T & 0.396 $\pm$ 0.171 & 0.728 $\pm$ 0.138 \\
+LOAN-DR (ours) & \textbf{0.305} $\pm$ 0.260 & \textbf{0.784} $\pm$ 0.210 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:prior} lists results reported in earlier studies on this dataset. They are not directly comparable with ours, because the studies use different numbers of classes and evaluation protocols, and a random image-level split can place copies of test images in the training set.
+
+\begin{table}[t]
+\centering
+\caption{Results Reported in Earlier Studies on the Paraguay Dataset}
+\label{tab:prior}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{l>{\raggedright\arraybackslash}p{3.0cm}cc}
+\toprule
+Study & Method & Classes & Acc (\%) \\
+\midrule
+Kansal et al.~\cite{kansal2025} & Bi-LSTM with SHAP (757 images; validation) & -- & $\approx$79 \\
+Chakma et al.~\cite{chakma2026} & Diffusion augmentation, stacked ensemble & 7 & 91.63 \\
+\"{U}nal~\cite{unal2026} & NASNetLarge, grid search & 7 & 98.39 \\
+\midrule
+LOAN-DR (ours) & Single network, grouped split & 6 & 87.81 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations}
+This study has several limitations. Each model was trained once, with one random seed, on a single split, so the variation of the results across training runs is unknown, and differences of one or two points should be read with care. All images come from one hospital and one camera, and no external dataset was used, so performance on other populations and devices remains untested. The test set contains 279 images, which limits statistical power: most comparisons in Table~\ref{tab:stats} are not significant. The mild NPDR grade had only six images and had to be merged with moderate NPDR, so the model cannot separate the earliest stage of the disease. The ablation was run only on T2, where the enhancement and the ordinal head did not help. Finally, the explainability analysis relies on faithfulness curves rather than expert lesion annotations, so it shows what the model uses but not whether this matches clinical findings.
+
+\section{Conclusion}
+This paper presented LOAN-DR, a lightweight network for diabetic retinopathy grading that fuses CBAM-refined features from three scales of an EfficientNet-B0 backbone and predicts the grade with a conditional ordinal regression head. The network has 4.15 million parameters and needs 1.35 GFLOPs per image. On the Paraguay fundus dataset, evaluated with a split that keeps near-identical images together, LOAN-DR achieved the highest QWK on six-class grading (94.84\%) and 4.30 points higher accuracy than the plain EfficientNet-B0 backbone, while needing six to ten times less computation than ResNet-50, DenseNet-121, ConvNeXt-T and ViT-S/16. On binary and four-class grading it remained competitive, and after Holm correction only DenseNet-121 on the binary task was significantly better. Deletion and insertion curves showed that LOAN-DR's explanation maps are the most faithful among the evaluated models, whereas the plain backbone often relied on the image border.
+
+These results suggest that an ordinal head and attention-refined multi-scale features can make a compact grader both accurate on fine-grained grades and easier to verify, which matters for screening programmes with limited computing resources. Future work will repeat training with several seeds, validate the model on external datasets from other hospitals and cameras, extend the ablation to six-class grading, and compare the explanation maps with lesion annotations from ophthalmologists.
+
+\begin{thebibliography}{00}
+\bibitem{gulshan2016} V. Gulshan \textit{et al.}, ``Development and validation of a deep learning algorithm for detection of diabetic retinopathy in retinal fundus photographs,'' \textit{JAMA}, vol. 316, no. 22, pp. 2402--2410, 2016.
+\bibitem{woo2018} S. Woo, J. Park, J.-Y. Lee, and I. S. Kweon, ``CBAM: Convolutional block attention module,'' in \textit{Proc. ECCV}, 2018, pp. 3--19.
+\bibitem{tan2019} M. Tan and Q. V. Le, ``EfficientNet: Rethinking model scaling for convolutional neural networks,'' in \textit{Proc. ICML}, 2019, pp. 6105--6114.
+\bibitem{shi2023} X. Shi, W. Cao, and S. Raschka, ``Deep neural networks for rank-consistent ordinal regression based on conditional probabilities,'' \textit{Pattern Anal. Appl.}, vol. 26, pp. 941--955, 2023.
+\bibitem{castillo2021} V. E. Castillo Ben\'{\i}tez \textit{et al.}, ``Dataset from fundus images for the study of diabetic retinopathy,'' \textit{Data in Brief}, vol. 36, Art. no. 107068, 2021.
+\bibitem{xu2024} H. Xu, X. Shao, D. Fang, and F. Huang, ``A hybrid neural network approach for classifying diabetic retinopathy subtypes,'' \textit{Front. Med.}, vol. 10, Art. no. 1293019, 2024.
+\bibitem{zhang2025} M. Zhang, Q. Liu, J. Zhan, J. Gao, D. Xie, and J. Liu, ``A dual attention and multi-scale fusion network for diabetic retinopathy image analysis,'' \textit{Front. Med.}, vol. 12, Art. no. 1614046, 2025.
+\bibitem{cao2020} W. Cao, V. Mirjalili, and S. Raschka, ``Rank consistent ordinal regression for neural networks with application to age estimation,'' \textit{Pattern Recognit. Lett.}, vol. 140, pp. 325--331, 2020.
+\bibitem{chigane2026} Y. Chigane, M. Mikram, and M. Rhanoui, ``Lightweight ordinal learning for diabetic retinopathy grading: Balancing performance and computational efficiency,'' \textit{Eng. Proc.}, vol. 168, no. 1, Art. no. 25, 2026.
+\bibitem{hashmi2026} A. Hashmi, ``Dual-resolution attention-gated deep learning with ordinal regression for diabetic retinopathy grading: A quantified assessment of cross-domain generalization,'' arXiv:2604.17341, 2026.
+\bibitem{kansal2025} S. Kansal, B. K. Mishra, S. Sethi, K. Vinayak, P. Kansal, and J. Narayan, ``RetinoDeep: Leveraging deep learning models for advanced retinopathy diagnostics,'' \textit{Sensors}, vol. 25, no. 16, Art. no. 5019, 2025.
+\bibitem{chakma2026} A. Chakma, D. Rahman, and T. H. Liew, ``An ensemble approach for diabetic retinopathy severity classification with diffusion-based augmentation and explainability,'' \textit{HighTech Innov. J.}, vol. 7, no. 4, pp. 1270--1296, 2026.
+\bibitem{petsiuk2018} V. Petsiuk, A. Das, and K. Saenko, ``RISE: Randomized input sampling for explanation of black-box models,'' in \textit{Proc. BMVC}, 2018.
+\bibitem{aquino2021} D. Aquino-Br\'{\i}tez \textit{et al.}, ``Automatic diagnosis of diabetic retinopathy from fundus images using neuro-evolutionary algorithms,'' in \textit{MEDINFO 2021}, Stud. Health Technol. Inform., vol. 290, 2021, pp. 689--693.
+\bibitem{unal2026} Y. \"{U}nal, ``Automated seven-stage diabetic retinopathy grading using optimized deep networks through systematic hyperparameter tuning,'' \textit{Discover Computing}, 2026, doi: 10.1007/s10791-026-10091-3.
+\bibitem{graham2015} B. Graham, ``Kaggle diabetic retinopathy detection competition report,'' Univ. of Warwick, Coventry, U.K., Tech. Rep., 2015.
+\bibitem{lin2017} T.-Y. Lin, P. Goyal, R. Girshick, K. He, and P. Doll\'{a}r, ``Focal loss for dense object detection,'' in \textit{Proc. ICCV}, 2017, pp. 2980--2988.
+\bibitem{cui2019} Y. Cui, M. Jia, T.-Y. Lin, Y. Song, and S. Belongie, ``Class-balanced loss based on effective number of samples,'' in \textit{Proc. CVPR}, 2019, pp. 9268--9277.
+\bibitem{he2016} K. He, X. Zhang, S. Ren, and J. Sun, ``Deep residual learning for image recognition,'' in \textit{Proc. CVPR}, 2016, pp. 770--778.
+\bibitem{huang2017} G. Huang, Z. Liu, L. van der Maaten, and K. Q. Weinberger, ``Densely connected convolutional networks,'' in \textit{Proc. CVPR}, 2017, pp. 4700--4708.
+\bibitem{howard2019} A. Howard \textit{et al.}, ``Searching for MobileNetV3,'' in \textit{Proc. ICCV}, 2019, pp. 1314--1324.
+\bibitem{liu2022} Z. Liu, H. Mao, C.-Y. Wu, C. Feichtenhofer, T. Darrell, and S. Xie, ``A ConvNet for the 2020s,'' in \textit{Proc. CVPR}, 2022, pp. 11976--11986.
+\bibitem{dosovitskiy2021} A. Dosovitskiy \textit{et al.}, ``An image is worth 16x16 words: Transformers for image recognition at scale,'' in \textit{Proc. ICLR}, 2021.
+\bibitem{mcnemar1947} Q. McNemar, ``Note on the sampling error of the difference between correlated proportions or percentages,'' \textit{Psychometrika}, vol. 12, no. 2, pp. 153--157, 1947.
+\bibitem{holm1979} S. Holm, ``A simple sequentially rejective multiple test procedure,'' \textit{Scand. J. Statist.}, vol. 6, no. 2, pp. 65--70, 1979.
+\bibitem{delong1988} E. R. DeLong, D. M. DeLong, and D. L. Clarke-Pearson, ``Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach,'' \textit{Biometrics}, vol. 44, no. 3, pp. 837--845, 1988.
+\bibitem{chattopadhay2018} A. Chattopadhay, A. Sarkar, P. Howlader, and V. N. Balasubramanian, ``Grad-CAM++: Generalized gradient-based visual explanations for deep convolutional networks,'' in \textit{Proc. WACV}, 2018, pp. 839--847.
+\bibitem{wang2020} H. Wang \textit{et al.}, ``Score-CAM: Score-weighted visual explanations for convolutional neural networks,'' in \textit{Proc. CVPR Workshops}, 2020, pp. 24--25.
+\end{thebibliography}
+
+\end{document}

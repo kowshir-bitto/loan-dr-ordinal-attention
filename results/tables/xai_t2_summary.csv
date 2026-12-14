@@ -1,0 +1,6 @@
+,deletion,deletion,insertion,insertion,od_ratio,od_ratio
+,mean,std,mean,std,mean,std
+ConvNeXt-T,0.3961,0.1708,0.7275,0.1378,2.1206,1.9254
+EfficientNet-B0,0.6346,0.1369,0.391,0.2011,0.2186,0.3832
+LOAN-DR (ours),0.3052,0.2598,0.7844,0.2101,7.2441,5.4811
+ResNet-50,0.3379,0.0764,0.6777,0.1436,3.0356,1.964

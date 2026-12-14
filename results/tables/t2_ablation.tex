@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering
+\caption{Ablation of LOAN-DR components on T2 (\%)}
+\label{tab:t2_ablation}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+ & Acc & Prec & Rec & Spec & F1 & QWK & MCC & AUC \\
+\midrule
+LOAN-DR (ours) & 91.76 & 88.53 & 88.37 & 97.15 & 88.40 & 94.61 & 87.31 & 98.48 \\
+w/o enhancement & 93.55 & 90.47 & 90.99 & 97.80 & 90.68 & 96.23 & 90.08 & 98.85 \\
+w/o multi-scale fusion & 91.40 & 89.27 & 85.88 & 96.68 & 87.32 & 92.14 & 86.65 & 98.25 \\
+w/o CBAM & 90.68 & 87.47 & 85.62 & 96.60 & 86.45 & 93.87 & 85.55 & 98.60 \\
+w/o ordinal head & 92.83 & 90.46 & 90.78 & 97.48 & 90.59 & 94.64 & 88.99 & 98.63 \\
+\bottomrule
+\end{tabular}}
+\end{table}
